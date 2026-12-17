@@ -28,7 +28,7 @@ extern void MSHookFunction(void *symbol, void *replace, void **result);
 #define LOG(fmt, ...) NSLog(@"[FPSUnlock] " fmt, ##__VA_ARGS__)
 
 // 没找到配置文件时用的默认值。iPhone 14 Pro Max 屏最高 120。
-#define DEFAULT_FPS 120
+#define DEFAULT_FPS 60
 
 // 调试用：改成 1 会在左上角叠一个实时 FPS 数字，正式用建议 0。
 #define DEBUG_OVERLAY 0
@@ -159,7 +159,7 @@ static void writeConfigTemplateIfNeeded(void) {
         @"# 只改下面那一行数字即可：30 / 60 / 80 / 90 / 120\n"
         @"# 填 0 或 off = 不干预，用来和原版对比\n"
         @"# 保存后约 1 秒自动生效，不用重启游戏\n"
-        @"120\n";
+        @"60\n";
 
     for (NSString *path in configCandidates()) {
         NSError *err = nil;
