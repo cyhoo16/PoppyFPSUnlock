@@ -14,26 +14,34 @@ jobs:
       - name: 安装基础依赖
         run: |
           sudo apt-get update
-          sudo apt-get install -y make git curl unzip xz-utils dpkg fakeroot
+          sudo apt-get install -y make git curl unzip xz-utils dpkg fakeroot clang
 
       - name: 安装 Theos
         run: |
-          git clone --recursive https://github.com/theos/theos.git $HOME/theos
+          git clone --recursive --depth 1 https://github.com/theos/theos.git $HOME/theos
           echo "THEOS=$HOME/theos" >> $GITHUB_ENV
           echo "$HOME/theos/bin" >> $GITHUB_PATH
 
+      - name: 配置 Linux 工具链
+        run: |
+          mkdir -p $HOME/theos/toolchain/linux/iphone/bin
+          ln -sf $(command -v clang) $HOME/theos/toolchain/linux/iphone/bin/clang
+          ln -sf $(command -v clang) $HOME/theos/toolchain/linux/iphone/bin/clang++
+          ln -sf $(command -v ld) $HOME/theos/toolchain/linux/iphone/bin/ld
+          clang --version
+
       - name: 下载 iOS SDK
         run: |
-          sudo mkdir -p $HOME/theos/sdks
+          mkdir -p $HOME/theos/sdks
           cd $HOME/theos/sdks
-          # 从 theos/sdks 官方镜像取最新 iPhoneOS SDK
-          LATEST=$(curl -s https://api.github.com/repos/theos/sdks/contents/ \
-            | grep '"name"' | grep -o 'iPhoneOS[0-9.]*\.sdk' | sort -uV | tail -1)
-          echo "使用 SDK: $LATEST"
-          curl -L -o sdk.zip "https://github.com/theos/sdks/archive/refs/heads/master.zip"
-          unzip -q sdk.zip
-          mv sdks-master/$LATEST .
-          rm -rf sdks-master sdk.zip
+          # 只取一个 SDK，别整包拉，整包有几个 G
+          for SDK in iPhoneOS16.5.sdk iPhoneOS16.4.sdk iPhoneOS15.6.sdk; do
+            URL="https://github.com/theos/sdks/raw/master/${SDK}.tar.xz"
+            echo "尝试 $SDK"
+            if curl -fL --retry 3 -o sdk.tar.xz "$URL"; then
+              tar -xf sdk.tar.xz && rm -f sdk.tar.xz && echo "SDK $SDK 就绪" && break
+            fi
+          done
           ls -la
 
       - name: 编译 tweak
@@ -43,7 +51,6 @@ jobs:
       - name: 提取 dylib
         run: |
           mkdir -p out
-          # 从 deb 里把 dylib 拆出来，LiveContainer 直接吃这个文件
           DEB=$(ls packages/*.deb | head -1)
           dpkg-deb -x "$DEB" out/deb
           find out/deb -name "FPSUnlock.dylib" -exec cp {} out/ \;
