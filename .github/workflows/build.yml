@@ -24,15 +24,22 @@ jobs:
 
       - name: 配置 Linux 工具链
         run: |
-          # Theos 会以 -fuse-ld=$TOOLCHAIN/bin/ld 调链接器，必须给 Mach-O 的 ld64.lld，
-          # 给 GNU ld 会报 unrecognised emulation mode: llvm
-          sudo ln -sf /usr/bin/ld64.lld /usr/bin/ld64 2>/dev/null || true
+          # Theos 只有在 toolchain 目录里发现带三元组前缀的二进制时，才会给 clang 传
+          # -fuse-ld=<toolchain>/arm64-apple-darwin14-ld；不建前缀它就退回系统 GNU ld，
+          # 于是报 unrecognised emulation mode: llvm
           mkdir -p $HOME/theos/toolchain/linux/iphone/bin
-          ln -sf $(command -v clang) $HOME/theos/toolchain/linux/iphone/bin/clang
-          ln -sf $(command -v clang) $HOME/theos/toolchain/linux/iphone/bin/clang++
-          ln -sf /usr/bin/ld64.lld $HOME/theos/toolchain/linux/iphone/bin/ld
-          clang --version
-          ld64.lld --version || true
+          P=$HOME/theos/toolchain/linux/iphone/bin
+          PREF=arm64-apple-darwin14
+          for tool in clang clang++ ld; do
+            case $tool in
+              ld) SRC=/usr/bin/ld64.lld ;;
+              *)  SRC=$(command -v ${tool/clang++/clang}) ;;
+            esac
+            ln -sf "$SRC" "$P/$tool"
+            ln -sf "$SRC" "$P/$PREF-$tool"
+          done
+          ls -la $P
+          clang --version | head -2
 
       - name: 下载 iOS SDK
         run: |
