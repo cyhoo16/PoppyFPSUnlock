@@ -9,8 +9,10 @@ TWEAK_NAME = FPSUnlock
 FPSUnlock_FILES = Tweak.x
 FPSUnlock_CFLAGS = -fobjc-arc -Wno-deprecated-declarations
 
-include $(THEOS_MAKE_PATH)/tweak.mk
+# Linux 上没有 Apple 的 ld64，用 LLVM 的 ld64.lld 代替。
+# 只在 Linux 生效，macOS 上保持原生链接器。
+ifeq ($(shell uname),Linux)
+FPSUnlock_LDFLAGS = -fuse-ld=$(shell command -v ld64.lld)
+endif
 
-# 构建后顺手把 deb 里的 dylib 拷出来，方便直接丢进 LiveContainer
-after-install::
-	@echo "== 打包完成，dylib 在 .theos/obj/iphone/*/FPSUnlock.dylib =="
+include $(THEOS_MAKE_PATH)/tweak.mk
