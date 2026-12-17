@@ -1,7 +1,7 @@
 TARGET = iphone:clang:latest:15.0
 
-# LiveContainer 是 arm64 环境；arm64e 留作可选，mainline clang 支持不全时去掉它。
-ARCHS = arm64 arm64e
+# LiveContainer 是 arm64 环境；arm64e 需要新版 clang，云端工具链不稳就先只用 arm64。
+ARCHS = arm64
 
 include $(THEOS)/makefiles/common.mk
 
