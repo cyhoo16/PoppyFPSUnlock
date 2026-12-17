@@ -32,17 +32,16 @@ jobs:
 
       - name: 下载 iOS SDK
         run: |
-          mkdir -p $HOME/theos/sdks
-          cd $HOME/theos/sdks
-          # 只取一个 SDK，别整包拉，整包有几个 G
-          for SDK in iPhoneOS16.5.sdk iPhoneOS16.4.sdk iPhoneOS15.6.sdk; do
-            URL="https://github.com/theos/sdks/raw/master/${SDK}.tar.xz"
-            echo "尝试 $SDK"
-            if curl -fL --retry 3 -o sdk.tar.xz "$URL"; then
-              tar -xf sdk.tar.xz && rm -f sdk.tar.xz && echo "SDK $SDK 就绪" && break
-            fi
-          done
+          # theos/sdks 里每个 SDK 都是目录，没有单文件包；用 partial clone + sparse
+          # 只拉 iPhoneOS16.5.sdk，避免整仓几个 G
+          cd $HOME/theos
+          rm -rf sdks
+          git clone --depth 1 --filter=blob:none --sparse https://github.com/theos/sdks.git sdks
+          cd sdks
+          git sparse-checkout set iPhoneOS16.5.sdk
           ls -la
+          ls iPhoneOS16.5.sdk | head -5
+          file iPhoneOS16.5.sdk/SDKSettings.plist || true
 
       - name: 编译 tweak
         run: |
