@@ -1,0 +1,62 @@
+name: build-fpsunlock
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 安装基础依赖
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y make git curl unzip xz-utils dpkg fakeroot
+
+      - name: 安装 Theos
+        run: |
+          git clone --recursive https://github.com/theos/theos.git $HOME/theos
+          echo "THEOS=$HOME/theos" >> $GITHUB_ENV
+          echo "$HOME/theos/bin" >> $GITHUB_PATH
+
+      - name: 下载 iOS SDK
+        run: |
+          sudo mkdir -p $HOME/theos/sdks
+          cd $HOME/theos/sdks
+          # 从 theos/sdks 官方镜像取最新 iPhoneOS SDK
+          LATEST=$(curl -s https://api.github.com/repos/theos/sdks/contents/ \
+            | grep '"name"' | grep -o 'iPhoneOS[0-9.]*\.sdk' | sort -uV | tail -1)
+          echo "使用 SDK: $LATEST"
+          curl -L -o sdk.zip "https://github.com/theos/sdks/archive/refs/heads/master.zip"
+          unzip -q sdk.zip
+          mv sdks-master/$LATEST .
+          rm -rf sdks-master sdk.zip
+          ls -la
+
+      - name: 编译 tweak
+        run: |
+          make package FINALPACKAGE=1
+
+      - name: 提取 dylib
+        run: |
+          mkdir -p out
+          # 从 deb 里把 dylib 拆出来，LiveContainer 直接吃这个文件
+          DEB=$(ls packages/*.deb | head -1)
+          dpkg-deb -x "$DEB" out/deb
+          find out/deb -name "FPSUnlock.dylib" -exec cp {} out/ \;
+          ls -la out/
+
+      - name: 上传 dylib
+        uses: actions/upload-artifact@v4
+        with:
+          name: FPSUnlock-dylib
+          path: out/FPSUnlock.dylib
+
+      - name: 上传 deb（备用）
+        uses: actions/upload-artifact@v4
+        with:
+          name: FPSUnlock-deb
+          path: packages/*.deb
