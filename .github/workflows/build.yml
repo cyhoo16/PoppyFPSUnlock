@@ -24,21 +24,14 @@ jobs:
 
       - name: 配置 Linux 工具链
         run: |
-          # Theos 只有在 toolchain 目录里发现带三元组前缀的二进制时，才会给 clang 传
-          # -fuse-ld=<toolchain>/arm64-apple-darwin14-ld；不建前缀它就退回系统 GNU ld。
-          # 而 lld 是按 argv[0] 判断格式的，符号链接名不带 ld64 会被当成 ELF 链接器，
-          # 所以 ld 必须用一层 wrapper 转发到 ld64.lld
+          # 关键：工具链目录里不要放带三元组前缀的 ld，否则 Theos 会走
+          # -miphoneos-version-min 老路径，新版 ld64.lld 不认（要求 -platform_version）。
+          # 只要没有前缀二进制，Theos 就用 -target arm64-apple-ios15.0 调 clang，
+          # 链接器由 Makefile 里的 -fuse-ld=$(command -v ld64.lld) 指定。
           mkdir -p $HOME/theos/toolchain/linux/iphone/bin
-          P=$HOME/theos/toolchain/linux/iphone/bin
-          PREF=arm64-apple-darwin14
-          ln -sf $(command -v clang) "$P/$PREF-clang"
-          ln -sf $(command -v clang) "$P/$PREF-clang++"
-          for ldname in "$P/ld" "$P/$PREF-ld"; do
-            printf '#!/bin/sh\nexec /usr/bin/ld64.lld "$@"\n' > "$ldname"
-            chmod +x "$ldname"
-          done
-          ls -la $P
-          $P/$PREF-ld --version || true
+          ln -sf $(command -v clang) $HOME/theos/toolchain/linux/iphone/bin/clang
+          ls -la $HOME/theos/toolchain/linux/iphone/bin
+          which ld64.lld && ld64.lld --version || true
           clang --version | head -2
 
       - name: 下载 iOS SDK
