@@ -1,0 +1,9 @@
+Package: com.yonghao.fpsunlock
+Name: FPSUnlock
+Version: 0.1.0
+Architecture: iphoneos-arm64
+Description: 解除 Unity 引擎 30 帧上限，把 CADisplayLink 与 targetFrameRate 强行拉到 120Hz（针对 Poppy Playtime Chapter 5 调试用）
+Maintainer: yonghao
+Author: yonghao
+Section: Tweaks
+Depends: mobilesubstrate
