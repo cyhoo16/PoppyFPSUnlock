@@ -14,7 +14,7 @@ jobs:
       - name: 安装基础依赖
         run: |
           sudo apt-get update
-          sudo apt-get install -y make git curl unzip xz-utils dpkg fakeroot clang
+          sudo apt-get install -y make git curl unzip xz-utils clang lld
 
       - name: 安装 Theos
         run: |
@@ -24,11 +24,15 @@ jobs:
 
       - name: 配置 Linux 工具链
         run: |
+          # Theos 会以 -fuse-ld=$TOOLCHAIN/bin/ld 调链接器，必须给 Mach-O 的 ld64.lld，
+          # 给 GNU ld 会报 unrecognised emulation mode: llvm
+          sudo ln -sf /usr/bin/ld64.lld /usr/bin/ld64 2>/dev/null || true
           mkdir -p $HOME/theos/toolchain/linux/iphone/bin
           ln -sf $(command -v clang) $HOME/theos/toolchain/linux/iphone/bin/clang
           ln -sf $(command -v clang) $HOME/theos/toolchain/linux/iphone/bin/clang++
-          ln -sf $(command -v ld) $HOME/theos/toolchain/linux/iphone/bin/ld
+          ln -sf /usr/bin/ld64.lld $HOME/theos/toolchain/linux/iphone/bin/ld
           clang --version
+          ld64.lld --version || true
 
       - name: 下载 iOS SDK
         run: |
@@ -41,28 +45,20 @@ jobs:
           git sparse-checkout set iPhoneOS16.5.sdk
           ls -la
           ls iPhoneOS16.5.sdk | head -5
-          file iPhoneOS16.5.sdk/SDKSettings.plist || true
 
       - name: 编译 tweak
         run: |
-          make package FINALPACKAGE=1
+          make -j4
 
       - name: 提取 dylib
         run: |
           mkdir -p out
-          DEB=$(ls packages/*.deb | head -1)
-          dpkg-deb -x "$DEB" out/deb
-          find out/deb -name "FPSUnlock.dylib" -exec cp {} out/ \;
+          find .theos/obj -name "FPSUnlock.dylib" -exec cp {} out/ \;
           ls -la out/
+          file out/FPSUnlock.dylib
 
       - name: 上传 dylib
         uses: actions/upload-artifact@v4
         with:
           name: FPSUnlock-dylib
           path: out/FPSUnlock.dylib
-
-      - name: 上传 deb（备用）
-        uses: actions/upload-artifact@v4
-        with:
-          name: FPSUnlock-deb
-          path: packages/*.deb
