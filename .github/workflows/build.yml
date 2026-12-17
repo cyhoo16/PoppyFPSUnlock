@@ -11,54 +11,41 @@ jobs:
       - name: 检出代码
         uses: actions/checkout@v4
 
-      - name: 安装基础依赖
+      - name: 安装工具链
         run: |
           sudo apt-get update
-          sudo apt-get install -y make git curl unzip xz-utils clang lld
-
-      - name: 安装 Theos
-        run: |
-          git clone --recursive --depth 1 https://github.com/theos/theos.git $HOME/theos
-          echo "THEOS=$HOME/theos" >> $GITHUB_ENV
-          echo "$HOME/theos/bin" >> $GITHUB_PATH
-
-      - name: 配置 Linux 工具链
-        run: |
-          # 关键：工具链目录里不要放带三元组前缀的 ld，否则 Theos 会走
-          # -miphoneos-version-min 老路径，新版 ld64.lld 不认（要求 -platform_version）。
-          # 只要没有前缀二进制，Theos 就用 -target arm64-apple-ios15.0 调 clang，
-          # 链接器由 Makefile 里的 -fuse-ld=$(command -v ld64.lld) 指定。
-          mkdir -p $HOME/theos/toolchain/linux/iphone/bin
-          ln -sf $(command -v clang) $HOME/theos/toolchain/linux/iphone/bin/clang
-          ls -la $HOME/theos/toolchain/linux/iphone/bin
-          which ld64.lld && ld64.lld --version || true
+          sudo apt-get install -y clang lld git curl
           clang --version | head -2
+          ld64.lld --version || ls /usr/bin | grep -i ld
 
       - name: 下载 iOS SDK
         run: |
-          # theos/sdks 里每个 SDK 都是目录，没有单文件包；用 partial clone + sparse
-          # 只拉 iPhoneOS16.5.sdk，避免整仓几个 G
-          cd $HOME/theos
-          rm -rf sdks
-          git clone --depth 1 --filter=blob:none --sparse https://github.com/theos/sdks.git sdks
-          cd sdks
+          mkdir -p sdk
+          cd sdk
+          git clone --depth 1 --filter=blob:none --sparse https://github.com/theos/sdks.git .
           git sparse-checkout set iPhoneOS16.5.sdk
           ls -la
           ls iPhoneOS16.5.sdk | head -5
 
-      - name: 编译 tweak
+      - name: 编译 dylib
         run: |
-          make -j4
-
-      - name: 提取 dylib
-        run: |
-          mkdir -p out
-          find .theos/obj -name "FPSUnlock.dylib" -exec cp {} out/ \;
-          ls -la out/
-          file out/FPSUnlock.dylib
+          SDK=$PWD/sdk/iPhoneOS16.5.sdk
+          clang -target arm64-apple-ios15.0 \
+            -isysroot "$SDK" \
+            -dynamiclib -O2 -fobjc-arc \
+            -Wno-deprecated-declarations -Wno-objc-arc-opts \
+            -F "$SDK/System/Library/Frameworks" \
+            -F "$SDK/System/Library/PrivateFrameworks" \
+            -framework Foundation -framework UIKit -lobjc \
+            -install_name /Library/MobileSubstrate/DynamicLibraries/FPSUnlock.dylib \
+            -undefined dynamic_lookup \
+            -fuse-ld=lld \
+            FPSUnlock.m -o FPSUnlock.dylib
+          ls -la FPSUnlock.dylib
+          file FPSUnlock.dylib
 
       - name: 上传 dylib
         uses: actions/upload-artifact@v4
         with:
           name: FPSUnlock-dylib
-          path: out/FPSUnlock.dylib
+          path: FPSUnlock.dylib
