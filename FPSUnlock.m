@@ -239,8 +239,8 @@ static void hookSetPreferredFramesPerSecond(id self, SEL _cmd, NSInteger fps) {
         if (origSetPreferredFramesPerSecond) origSetPreferredFramesPerSecond(self, _cmd, fps);
         return;
     }
-    if (!gDisplayLinkLogDone) {
-        gDisplayLinkLogDone = YES;
+    if (!g_displayLinkLogDone) {
+        g_displayLinkLogDone = YES;
         LOG("CADisplayLink setPreferredFramesPerSecond: 拦截到 %ld，改为 %d", (long)fps, g_targetFPS);
     }
     if (origSetPreferredFramesPerSecond) {
