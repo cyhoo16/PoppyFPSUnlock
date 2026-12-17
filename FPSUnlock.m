@@ -31,7 +31,7 @@ extern void MSHookFunction(void *symbol, void *replace, void **result);
 #define DEFAULT_FPS 60
 
 // 调试用：改成 1 会在左上角叠一个实时 FPS 数字，正式用建议 0。
-#define DEBUG_OVERLAY 0
+#define DEBUG_OVERLAY 1
 
 // CADisplayLink 的 preferredFrameRateRange 是 C 结构体，这里自己定义一份，
 // 避免依赖 SDK 头文件版本差异（CAFrameRateRange 在 iOS 15 才公开）。
@@ -415,6 +415,7 @@ static void scanAndHookUnitySymbols(void) {
 @property (nonatomic, strong) CADisplayLink *link;
 @property (nonatomic, assign) CFTimeInterval lastTick;
 @property (nonatomic, assign) int frames;
+@property (nonatomic, assign) int minFPS;
 @end
 
 @implementation FPSOverlay
@@ -424,8 +425,15 @@ static void scanAndHookUnitySymbols(void) {
     self.frames++;
     CFTimeInterval delta = link.timestamp - self.lastTick;
     if (delta >= 0.5) {
-        self.label.text = [NSString stringWithFormat:@"%d FPS / 目标%d",
-                           (int)roundf(self.frames / delta), g_targetFPS];
+        int now = (int)lroundf(self.frames / delta);
+        if (self.minFPS == 0 || now < self.minFPS) {
+            self.minFPS = now;
+        }
+        // 绿色＝达标；黄色＝略掉；红色＝明显掉
+        UIColor *c = now >= g_targetFPS - 2 ? UIColor.greenColor
+                    : (now >= g_targetFPS - 10 ? UIColor.yellowColor : UIColor.redColor);
+        self.label.textColor = c;
+        self.label.text = [NSString stringWithFormat:@"%d帧 低%d 目标%d", now, self.minFPS, g_targetFPS];
         self.frames = 0;
         self.lastTick = link.timestamp;
     }
@@ -439,8 +447,8 @@ static void scanAndHookUnitySymbols(void) {
     if (!win) { win = UIApplication.sharedApplication.windows.firstObject; }
     if (!win) { return; }
 
-    self.label = [[UILabel alloc] initWithFrame:CGRectMake(12, 60, 160, 30)];
-    self.label.text = @"-- FPS";
+    self.label = [[UILabel alloc] initWithFrame:CGRectMake(12, 60, 205, 30)];
+    self.label.text = @"--帧 目标60";
     self.label.textColor = UIColor.greenColor;
     self.label.backgroundColor = [UIColor colorWithWhite:0 alpha:0.5];
     self.label.font = [UIFont monospacedDigitSystemFontOfSize:15 weight:UIFontWeightBold];
